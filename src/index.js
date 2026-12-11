@@ -281,54 +281,58 @@ async function handleHomeSectionByName(name) {
 // ══════════════════════════════════════════════════════════════════
 
 async function fetchCategoryData(category) {
-  // Map route names to the backend API filter type
-  const typeMap = {
-    movie: "movie",
-    "tv-series": "tvSeries",
-    "animated-series": "anime",
+  const sections = await fetchHomeData();
+
+  const categoryKeywords = {
+    movie: [
+      "movie",
+      "movies",
+      "film",
+      "films",
+      "trending",
+      "popular"
+    ],
+
+    "tv-series": [
+      "tv",
+      "series",
+      "drama",
+      "television"
+    ],
+
+    "animated-series": [
+      "animation",
+      "animated",
+      "anime",
+      "cartoon"
+    ]
   };
-  const filterType = typeMap[category] || category;
 
-  const resp = await fetch(
-    `${H5_API}/wefeed-h5api-bff/subject/filter?type=${filterType}&page=1&perPage=60`,
-    {
-      headers: {
-        "User-Agent": UA,
-        accept: "application/json",
-      },
-    }
-  );
+  const keywords = categoryKeywords[category] || [];
 
-  if (!resp.ok) throw new Error(`Category API returned ${resp.status}`);
-  const body = await resp.json();
-  const items = body?.data?.items || [];
+  const matched = sections.filter((section) => {
+    const name = section.section.toLowerCase();
 
-  const movies = items.map((s) => ({
-    name: s.title || s.name || "",
-    poster_url: s.cover?.url || null,
-    url: s.detailPath ? `${BASE_URL}/detail/${s.detailPath}` : null,
-    slug: s.detailPath || null,
-    badge: s.corner || null,
-    blurhash: s.cover?.blurHash || null,
-    year: s.releaseDate || null,
-    rating: s.imdbRatingValue || null,
-  }));
+    if (name === "banner") return false;
 
-  const sectionName =
-    category === "movie"
-      ? "All Movies"
-      : category === "tv-series"
-        ? "All TV Series"
-        : "All Animation";
+    return keywords.some((keyword) =>
+      name.includes(keyword)
+    );
+  });
 
-  return [
-    {
-      section: sectionName,
-      more_url: null,
-      count: movies.length,
-      movies,
-    },
-  ];
+  return matched.length
+    ? matched
+    : [{
+        section:
+          category === "movie"
+            ? "All Movies"
+            : category === "tv-series"
+              ? "All TV Series"
+              : "All Animation",
+        more_url: null,
+        count: 0,
+        movies: []
+      }];
 }
 
 async function handleCategory(category) {
@@ -361,7 +365,7 @@ async function handleCategorySectionByName(category, name) {
   if (!matched.length) {
     return json(
       {
-        message: `No section matching '${name}'`,
+        message: `No section matching '${name}'`, 
         available: sections.map((s) => s.section),
       },
       404
